@@ -138,17 +138,20 @@ class TestKnowledgeRetriever:
 class TestPawPalAgent:
 
     def _make_mock_response(self, text: str):
-        mock_content = MagicMock()
-        mock_content.text = text
+        mock_message = MagicMock()
+        mock_message.content = text
+        mock_choice = MagicMock()
+        mock_choice.message = mock_message
         mock_resp = MagicMock()
-        mock_resp.content = [mock_content]
+        mock_resp.choices = [mock_choice]
         return mock_resp
 
     def _make_agent_with_mock(self, api_text: str = "Great advice. CONFIDENCE: 0.85"):
         from ai_agent import PawPalAgent
-        agent = PawPalAgent()
+        with patch("openai.OpenAI"):
+            agent = PawPalAgent()
         mock_resp = self._make_mock_response(api_text)
-        agent._client.messages.create = MagicMock(return_value=mock_resp)
+        agent._client.chat.completions.create = MagicMock(return_value=mock_resp)
         return agent
 
     def test_analyze_returns_agent_response(self):

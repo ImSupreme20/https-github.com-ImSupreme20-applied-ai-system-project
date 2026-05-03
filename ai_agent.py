@@ -18,7 +18,10 @@ import os
 from dataclasses import dataclass, field
 from typing import Dict, List
 
-import anthropic
+import openai
+from dotenv import load_dotenv
+
+load_dotenv()
 
 from guardrails import (
     ValidationError,
@@ -29,7 +32,7 @@ from guardrails import (
 )
 from retriever import KnowledgeRetriever, RetrievalResult
 
-MODEL = "claude-sonnet-4-6"
+MODEL = "llama-3.3-70b-versatile"
 MAX_TOKENS = 1024
 
 
@@ -59,7 +62,10 @@ class PawPalAgent:
     """
 
     def __init__(self, knowledge_dir: str = "knowledge"):
-        self._client    = anthropic.Anthropic()
+        self._client = openai.OpenAI(
+            base_url="https://api.groq.com/openai/v1",
+            api_key=os.getenv("GROQ_API_KEY"),
+        )
         self._retriever = KnowledgeRetriever(knowledge_dir)
 
     # ── Public entry point ─────────────────────────────────────────────────────
@@ -182,19 +188,19 @@ class PawPalAgent:
     # ── Private helpers ────────────────────────────────────────────────────────
 
     def _call(self, system: str, user: str) -> str:
-        """Single synchronous Claude API call with graceful error handling."""
+        """Single synchronous Gemini API call with graceful error handling."""
         try:
-            response = self._client.messages.create(
+            response = self._client.chat.completions.create(
                 model=MODEL,
                 max_tokens=MAX_TOKENS,
-                system=system,
-                messages=[{"role": "user", "content": user}],
+                messages=[
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": user},
+                ],
             )
-            return response.content[0].text.strip()
-        except anthropic.APIError as exc:
-            return f"[API error: {exc}]"
+            return response.choices[0].message.content.strip()
         except Exception as exc:
-            return f"[Unexpected error: {exc}]"
+            return f"[API error: {exc}]"
 
     @staticmethod
     def _format_pet_context(pet_info: dict) -> str:
